@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Hasta Llegar a Ti</title>
+<style>
+body{margin:0;overflow:hidden;background:black;}
+canvas{display:block;margin:0 auto;background:black;}
+</style>
+</head>
+<body>
+
+<canvas id="game" width="900" height="500"></canvas>
+
+<audio id="music" loop>
+<source src="rosemary.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const music = document.getElementById("music");
+music.volume = 0.6;
+music.play().catch(()=>{});
+
+let bg = new Image();
+bg.src = "bosque.jpg";
+
+let castle = new Image();
+castle.src = "castillo.jpg";
+
+let boy = new Image();
+boy.src = "chico.png";
+
+let girl = new Image();
+girl.src = "chica.png";
+
+let bossImg = new Image();
+bossImg.src = "jefe.jpg";
+
+let cameraX = 0;
+let gamePhase = "forest";
+let finalCinematic = false;
+
+let player = {
+x:100,y:360,w:48,h:48,
+dx:0,dy:0,
+speed:4,
+jump:-12,
+gravity:0.6,
+grounded:false,
+lives:3
+};
+
+let boss = {
+x:4200,y:320,w:160,h:160,
+lives:3,
+speed:3
+};
+
+let checkpointX = 3900;
+let enemies = [];
+
+for(let i=500;i<3800;i+=350){
+enemies.push({
+x:i,
+y:370,
+w:40,
+h:40
+});
+}
+let keys = {};
+document.addEventListener("keydown",e=>keys[e.code]=true);
+document.addEventListener("keyup",e=>keys[e.code]=false);
+
+let fireworks=[];
+let textIndex=0;
+let displayText="";
+let fullText=`Atravesaste mis sombras.
+Derrotaste mis miedos.
+
+No necesitaba perfección.
+Solo necesitaba que eligieras quedarte.
+
+Y si el mundo vuelve a oscurecer…
+siempre sabrás encontrarme.`;
+
+function update(){
+if(gamePhase==="victory"){
+    if(player.x<4400){
+        player.dx=1.5;
+    }else{
+        finalCinematic=true;
+        startFireworks();
+        typeWriter();
+    }
+}
+
+if(finalCinematic) return;
+
+if(gamePhase!=="victory"){
+    if(keys["ArrowRight"]) player.dx=player.speed;
+    else if(keys["ArrowLeft"]) player.dx=-player.speed;
+    else player.dx=0;
+}
+
+if(keys["Space"] && player.grounded){
+player.dy=player.jump;
+}
+
+player.dy+=player.gravity;
+player.x+=player.dx;
+player.y+=player.dy;
+
+if(player.y>=360){
+player.y=360;
+player.dy=0;
+player.grounded=true;
+}
+
+cameraX = player.x-200;
+
+// ENEMIGOS DEL BOSQUE
+enemies.forEach((e,i)=>{
+if(player.x<e.x+e.w &&
+player.x+player.w>e.x &&
+player.y<e.y+e.h &&
+player.y+player.h>e.y){
+
+player.lives--;
+player.x-=80;
+}
+});
+if(player.x>4000){
+gamePhase="boss";
+}
+
+if(gamePhase==="boss"){
+
+if(player.x<checkpointX){
+player.x=checkpointX;
+}
+
+if(player.x<boss.x) boss.x-=boss.speed;
+else boss.x+=boss.speed;
+
+if(player.x<boss.x+boss.w &&
+player.x+player.w>boss.x &&
+player.y<boss.y+boss.h &&
+player.y+player.h>boss.y){
+
+if(player.dy>0){
+boss.lives--;
+player.dy=-10;
+}else{
+player.lives--;
+}
+}
+
+if(boss.lives<=0){
+gamePhase="victory";
+}
+
+if(player.lives<=0){
+player.lives=3;
+boss.lives=3;
+player.x=checkpointX;
+}
+}
+}
+
+function draw(){
+
+ctx.clearRect(0,0,900,500);
+
+ctx.save();
+ctx.translate(-cameraX,0);
+
+for(let i=0;i<6;i++){
+ctx.drawImage(bg,i*900,0,900,500);
+}
+
+ctx.drawImage(castle,4300,250,300,200);
+
+ctx.drawImage(girl,4400,340,48,48);
+
+if(gamePhase==="boss"){
+ctx.drawImage(bossImg,boss.x,boss.y,boss.w,boss.h);
+ctx.fillStyle="lime";
+ctx.beginPath();
+ctx.arc(boss.x+40,boss.y+40,5,0,Math.PI*2);
+ctx.arc(boss.x+80,boss.y+40,5,0,Math.PI*2);
+ctx.fill();
+}
+
+ctx.fillStyle="rgba(0,0,0,0.8)";
+enemies.forEach(e=>{
+ctx.fillRect(e.x,e.y,e.w,e.h);
+});
+ctx.drawImage(boy,player.x,player.y,player.w,player.h);
+
+ctx.restore();
+
+ctx.fillStyle="white";
+ctx.fillText("Vidas: "+player.lives,20,20);
+
+if(finalCinematic){
+drawFireworks();
+drawCinematicText();
+}
+}
+
+function loop(){
+update();
+draw();
+requestAnimationFrame(loop);
+}
+
+function startFireworks(){
+setInterval(()=>{
+fireworks.push({
+x:Math.random()*900,
+y:Math.random()*300,
+particles:[]
+});
+},800);
+}
+
+function drawFireworks(){
+fireworks.forEach(f=>{
+if(f.particles.length===0){
+for(let i=0;i<20;i++){
+f.particles.push({
+x:f.x,
+y:f.y,
+dx:(Math.random()-0.5)*4,
+dy:(Math.random()-0.5)*4,
+life:60
+});
+}
+}
+f.particles.forEach(p=>{
+ctx.fillStyle="hsl("+Math.random()*360+",100%,60%)";
+ctx.fillRect(p.x,p.y,3,3);
+p.x+=p.dx;
+p.y+=p.dy;
+});
+});
+}
+
+function typeWriter(){
+if(textIndex<fullText.length){
+displayText+=fullText[textIndex];
+textIndex++;
+setTimeout(typeWriter,40);
+}
+}
+
+function drawCinematicText(){
+ctx.fillStyle="rgba(0,0,0,0.7)";
+ctx.fillRect(100,150,700,200);
+
+ctx.fillStyle="white";
+ctx.font="26px serif";
+ctx.textAlign="center";
+
+let lines=displayText.split("\n");
+lines.forEach((line,i)=>{
+ctx.fillText(line,450,200+i*30);
+});
+}
+
+loop();
+</script>
+
+</body>
+</html>
